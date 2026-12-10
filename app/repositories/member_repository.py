@@ -16,6 +16,9 @@ class MemberRepository:
     def get_by_username(self, username: str) -> Member | None:
         return self.db.scalar(select(Member).where(Member.username == username))
 
+    def get_by_github_id(self, github_id: int) -> Member | None:
+        return self.db.scalar(select(Member).where(Member.github_id == github_id))
+
     def count(self) -> int:
         return self.db.scalar(select(func.count()).select_from(Member))
 

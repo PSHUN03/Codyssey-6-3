@@ -14,7 +14,10 @@ class Member(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     username: Mapped[str] = mapped_column(String(30), nullable=False, unique=True)  # 로그인 아이디
-    password_hash: Mapped[str] = mapped_column(String(100), nullable=False)  # bcrypt 해시. 원래 비밀번호는 저장하지 않는다.
+    # bcrypt 해시. 원래 비밀번호는 저장하지 않는다. GitHub로만 가입한 회원은 비밀번호가 없어 NULL이다.
+    password_hash: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # GitHub 계정 번호(소셜 로그인). 아이디(login)는 바뀔 수 있어서 바뀌지 않는 숫자 id로 회원을 찾는다.
+    github_id: Mapped[int | None] = mapped_column(Integer, nullable=True, unique=True)
     name: Mapped[str] = mapped_column(String(30), nullable=False)  # 화면에 보이는 이름
     created_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=datetime.now)
 

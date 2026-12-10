@@ -19,4 +19,10 @@
     <a class="btn secondary" href="/">홈으로</a>
   </div>
 </form>
+{% if github_login %}
+<div class="card social">
+  <p class="muted">GitHub 계정이 있으면 가입 없이 로그인할 수 있습니다.</p>
+  <a class="btn github" href="/auth/github/login">GitHub로 로그인</a>
+</div>
+{% endif %}
 {% endblock %}

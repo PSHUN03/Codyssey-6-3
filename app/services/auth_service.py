@@ -2,6 +2,8 @@
 
 import re
 
+from app.auth.github import GitHubProfile
+
 from app.auth.passwords import hash_password, verify_password
 from app.errors import FormError
 from app.models.member import Member
@@ -21,7 +23,9 @@ class AuthService:
         아이디가 없는 경우와 비밀번호가 틀린 경우를 구분해 알려 주지 않는다(어느 아이디가 있는지 드러나지 않게).
         """
         member = self.members.get_by_username(username.strip())
-        if member is None or not verify_password(password, member.password_hash):
+        if member is None or member.password_hash is None:  # GitHub로만 가입한 회원은 비밀번호 로그인 불가
+            return None
+        if not verify_password(password, member.password_hash):
             return None
         return member
 
@@ -45,3 +49,14 @@ class AuthService:
             raise FormError(errors)
         member = Member(username=username, name=name, password_hash=hash_password(form.password))
         return self.members.add(member)
+
+    def login_with_github(self, profile: GitHubProfile) -> Member:
+        """GitHub 계정으로 로그인. 처음 온 GitHub 계정이면 회원을 새로 만든다(비밀번호 없음)."""
+        member = self.members.get_by_github_id(profile.id)
+        if member is not None:
+            return member
+        username = f"gh_{profile.login.lower()}"[:30]
+        if not USERNAME_PATTERN.fullmatch(username) or self.members.get_by_username(username) is not None:
+            username = f"gh_{profile.id}"  # 영문 소문자/숫자/_ 규칙에 안 맞거나 이미 있으면 숫자 id로 만든다.
+        name = (profile.name or profile.login)[:30]
+        return self.members.add(Member(username=username, name=name, password_hash=None, github_id=profile.id))

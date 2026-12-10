@@ -20,7 +20,7 @@ import app.models  # noqa: F401  모델을 불러와야 Base.metadata에 테이�
 from app.auth.session import flash
 from app.database import Base, SessionLocal, engine
 from app.errors import BusinessRuleError, LoginRequiredError, NotFoundError
-from app.routers import auth, books, home, loans
+from app.routers import auth, books, home, loans, oauth
 from app.seed import seed
 from app.templating import templates
 
@@ -38,15 +38,18 @@ app = FastAPI(title="작은 도서관 도서 대여", lifespan=lifespan)
 
 # 세션 서명 키는 환경 변수 SESSION_SECRET에서 읽는다. 없으면 실행할 때마다 새로 만든다(재시작하면 다시 로그인해야 함).
 # same_site="lax": 다른 사이트에서 보낸 POST 요청에는 세션 쿠키가 붙지 않는다.
+# SESSION_HTTPS_ONLY=1(배포 환경): 쿠키를 https 연결에서만 보낸다. 로컬(http)에서는 꺼 둔다.
 app.add_middleware(
     SessionMiddleware,
     secret_key=os.environ.get("SESSION_SECRET") or secrets.token_urlsafe(32),
     session_cookie="library_session",
     max_age=8 * 60 * 60,
     same_site="lax",
+    https_only=os.environ.get("SESSION_HTTPS_ONLY") == "1",
 )
 app.include_router(home.router)
 app.include_router(auth.router)
+app.include_router(oauth.router)
 app.include_router(books.router)
 app.include_router(loans.router)
 
