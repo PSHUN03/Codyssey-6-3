@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}대여 {{ loan.id }}번{% endblock %}
+{% block content %}
+<h1>대여 {{ loan.id }}번: {{ loan.book_title }}</h1>
+<div class="state">
+  현재 상태
+  <span class="badge {{ 'on-loan' if loan.is_on_loan else 'returned' }}">{{ loan.status_label }}</span>
+  {% if loan.is_overdue %}<span class="badge overdue">연체</span>{% endif %}
+</div>
+<div class="card">
+  <dl>
+    <dt>도서</dt><dd><a href="/app/books/{{ loan.book_id }}">{{ loan.book_title }}</a></dd>
+    <dt>회원</dt><dd>{{ loan.member_name }}</dd>
+    <dt>대여일시</dt><dd>{{ loan.loaned_text }}</dd>
+    <dt>반납 예정일</dt><dd>{{ loan.due_date }}</dd>
+    <dt>반납일시</dt><dd>{{ loan.returned_text }}</dd>
+  </dl>
+</div>
+<div class="actions">
+  {% if loan.is_on_loan %}
+  <form method="post" action="/app/loans/{{ loan.id }}/return"><button class="btn" type="submit">반납하기</button></form>
+  {% endif %}
+  <a class="btn secondary" href="/app/loans">내 대여 기록</a>
+  <a class="btn secondary" href="/app/books">도서 목록</a>
+</div>
+{% endblock %}

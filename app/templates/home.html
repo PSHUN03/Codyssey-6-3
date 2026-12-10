@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}홈{% endblock %}
+{% block content %}
+<h1>작은 도서관 도서 대여</h1>
+<div class="card">
+  <p>작은 도서관의 책을 찾아보고, 빌리고, 반납 기록을 확인할 수 있는 서비스입니다.</p>
+  <p class="muted">지금 등록된 도서는 {{ book_count }}권입니다.</p>
+  {% if current_member %}
+    {% if on_loan %}
+      <p>{{ current_member.name }}님이 지금 빌린 책은 {{ on_loan|length }}권입니다.</p>
+      <ul>
+        {% for loan in on_loan %}
+        <li><a href="/app/loans/{{ loan.id }}">{{ loan.book_title }}</a> - 반납 예정일 {{ loan.due_date }}{% if loan.is_overdue %} <span class="badge overdue">연체</span>{% endif %}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p>{{ current_member.name }}님이 지금 빌린 책은 없습니다.</p>
+    {% endif %}
+    <div class="actions">
+      <a class="btn" href="/app/books">도서 목록 보기</a>
+      <a class="btn secondary" href="/app/loans">내 대여 기록</a>
+    </div>
+  {% else %}
+    <p>도서 목록과 대여 기능은 로그인한 회원만 쓸 수 있습니다.</p>
+    <div class="actions">
+      <a class="btn" href="/login">로그인</a>
+      <a class="btn secondary" href="/signup">회원가입</a>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

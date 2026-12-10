@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}작은 도서관{% endblock %} | 작은 도서관 도서 대여</title>
+  <style>
+    :root { --ink: #1f2933; --muted: #616e7c; --line: #d9e2ec; --brand: #2f5d8a; --danger: #b42318; --ok: #1e7b4d; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; color: var(--ink); background: #f7f9fb; line-height: 1.6; }
+    header { background: var(--brand); color: #fff; }
+    header .inner, main { max-width: 820px; margin: 0 auto; padding: 0 20px; }
+    header .inner { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+    header a { color: #fff; text-decoration: none; }
+    header nav a { margin-left: 16px; font-size: 15px; }
+    .brand { font-weight: 700; font-size: 18px; }
+    main { padding-top: 28px; padding-bottom: 48px; }
+    h1 { font-size: 24px; margin: 0 0 16px; }
+    a { color: var(--brand); }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 20px; }
+    .muted { color: var(--muted); }
+    .btn { display: inline-block; padding: 8px 14px; border-radius: 6px; border: 1px solid var(--brand); background: var(--brand); color: #fff; text-decoration: none; font-size: 15px; cursor: pointer; font-family: inherit; }
+    .btn.secondary { background: #fff; color: var(--brand); }
+    .btn.danger { background: #fff; color: var(--danger); border-color: var(--danger); }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 20px; }
+    .actions form { margin: 0; }
+    .notice { padding: 10px 14px; border-radius: 6px; margin-bottom: 16px; background: #e6f4ea; color: var(--ok); }
+    .notice.error { background: #fdecea; color: var(--danger); }
+    header nav { display: flex; align-items: center; gap: 16px; font-size: 15px; }
+    header nav a { margin-left: 0; }
+    header nav form { margin: 0; }
+    .welcome { opacity: .9; }
+    .link-btn { background: none; border: 1px solid #fff; color: #fff; border-radius: 6px; padding: 4px 10px; cursor: pointer; font: inherit; font-size: 14px; }
+    .badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 13px; font-weight: 700; }
+    .badge.on-loan { background: #fff4e5; color: #b54708; }
+    .badge.returned, .badge.available { background: #e6f4ea; color: var(--ok); }
+    .badge.overdue { background: #fdecea; color: var(--danger); }
+    .filters { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+    .filters a { padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; text-decoration: none; background: #fff; }
+    .filters a.active { background: var(--brand); color: #fff; border-color: var(--brand); }
+    .state { display: flex; align-items: center; gap: 12px; font-size: 18px; margin: 4px 0 16px; }
+    h2 { font-size: 18px; margin: 28px 0 12px; }
+    table { width: 100%; border-collapse: collapse; background: #fff; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+    th { background: #f0f4f8; font-size: 14px; }
+    dl { display: grid; grid-template-columns: 110px 1fr; gap: 10px 16px; margin: 0; }
+    dt { color: var(--muted); }
+    dd { margin: 0; white-space: pre-wrap; }
+    label { display: block; font-weight: 700; margin-bottom: 4px; }
+    .field { margin-bottom: 16px; }
+    input[type=text], input[type=password], textarea, input[type=search] { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; font: inherit; }
+    textarea { min-height: 120px; }
+    .error { color: var(--danger); font-size: 14px; margin-top: 4px; }
+    .has-error input, .has-error textarea { border-color: var(--danger); }
+    .search { display: flex; gap: 8px; margin-bottom: 16px; }
+    .search input { flex: 1; }
+    .required { color: var(--danger); }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="inner">
+      <a class="brand" href="/">작은 도서관</a>
+      <nav>
+        {% if current_member %}
+          <a href="/app/books">도서 목록</a>
+          <a href="/app/loans">내 대여</a>
+          <span class="welcome">{{ current_member.name }}님 환영합니다</span>
+          <form method="post" action="/logout"><button class="link-btn" type="submit">로그아웃</button></form>
+        {% else %}
+          <a href="/signup">회원가입</a>
+          <a class="link-btn" href="/login">로그인</a>
+        {% endif %}
+      </nav>
+    </div>
+  </header>
+  <main>
+    {% if flash %}<p class="notice{% if flash.kind == 'error' %} error{% endif %}">{{ flash.text }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

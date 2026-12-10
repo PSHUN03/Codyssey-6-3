@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block title %}도서 목록{% endblock %}
+{% block content %}
+<h1>도서 목록</h1>
+<form class="search" method="get" action="/app/books">
+  <input type="search" name="q" value="{{ q }}" placeholder="제목이나 저자로 검색">
+  <input type="hidden" name="availability" value="{{ availability }}">
+  <button class="btn secondary" type="submit">검색</button>
+</form>
+<div class="filters">
+  {% set base = "/app/books?q=" ~ (q|urlencode) %}
+  <a class="{{ 'active' if availability not in ['available', 'loaned'] else '' }}" href="{{ base }}">전체</a>
+  <a class="{{ 'active' if availability == 'available' else '' }}" href="{{ base }}&availability=available">대여 가능</a>
+  <a class="{{ 'active' if availability == 'loaned' else '' }}" href="{{ base }}&availability=loaned">대여중</a>
+</div>
+{% if q %}<p class="muted">"{{ q }}" 검색 결과 {{ books|length }}권</p>{% endif %}
+{% if books %}
+<table>
+  <thead><tr><th>번호</th><th>제목</th><th>저자</th><th>출판년도</th><th>상태</th><th></th></tr></thead>
+  <tbody>
+    {% for book in books %}
+    <tr>
+      <td>{{ book.id }}</td>
+      <td>{{ book.title }}</td>
+      <td>{{ book.author }}</td>
+      <td>{{ book.published_year if book.published_year is not none else "-" }}</td>
+      <td>{% if book.is_available %}<span class="badge available">대여 가능</span>{% else %}<span class="badge on-loan">대여중</span>{% endif %}</td>
+      <td><a href="/app/books/{{ book.id }}">상세보기</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="card"><p>조건에 맞는 도서가 없습니다.</p></div>
+{% endif %}
+<div class="actions"><a class="btn" href="/app/books/new">새 도서 등록</a></div>
+{% endblock %}

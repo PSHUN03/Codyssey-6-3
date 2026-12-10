@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}{{ book.title }}{% endblock %}
+{% block content %}
+<h1>{{ book.title }}</h1>
+<div class="state">
+  {% if book.is_available %}<span class="badge available">대여 가능</span>{% else %}<span class="badge on-loan">대여중</span>{% endif %}
+</div>
+<div class="card">
+  <dl>
+    <dt>번호</dt><dd>{{ book.id }}</dd>
+    <dt>제목</dt><dd>{{ book.title }}</dd>
+    <dt>저자</dt><dd>{{ book.author }}</dd>
+    <dt>출판년도</dt><dd>{{ book.published_year if book.published_year is not none else "-" }}</dd>
+    <dt>메모</dt><dd>{{ book.memo or "-" }}</dd>
+    <dt>등록일시</dt><dd>{{ book.created_text }}</dd>
+    <dt>수정일시</dt><dd>{{ book.updated_text }}</dd>
+  </dl>
+</div>
+<div class="actions">
+  {% if book.is_available %}
+  <form method="post" action="/app/books/{{ book.id }}/borrow"><button class="btn" type="submit">대여하기</button></form>
+  {% endif %}
+  <a class="btn secondary" href="/app/books/{{ book.id }}/edit">수정</a>
+  <form method="post" action="/app/books/{{ book.id }}/delete" onsubmit="return confirm('이 도서를 삭제할까요? 이 책의 대여 기록도 함께 지워집니다.');">
+    <button class="btn danger" type="submit">삭제</button>
+  </form>
+  <a class="btn secondary" href="/app/books">목록으로</a>
+</div>
+
+<h2>대여 기록 ({{ book.loans|length }}건)</h2>
+{% if book.loans %}
+<table>
+  <thead><tr><th>대여 번호</th><th>회원</th><th>대여일시</th><th>반납 예정일</th><th>반납일시</th><th>상태</th></tr></thead>
+  <tbody>
+    {% for loan in book.loans %}
+    <tr>
+      <td>{% if current_member and loan.member_id == current_member.id %}<a href="/app/loans/{{ loan.id }}">{{ loan.id }}</a>{% else %}{{ loan.id }}{% endif %}</td>
+      <td>{{ loan.member_name }}</td>
+      <td>{{ loan.loaned_text }}</td>
+      <td>{{ loan.due_date }}</td>
+      <td>{{ loan.returned_text }}</td>
+      <td><span class="badge {{ 'on-loan' if loan.is_on_loan else 'returned' }}">{{ loan.status_label }}</span>{% if loan.is_overdue %} <span class="badge overdue">연체</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="card"><p class="muted">아직 대여 기록이 없습니다.</p></div>
+{% endif %}
+{% endblock %}

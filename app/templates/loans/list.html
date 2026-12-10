@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}내 대여 기록{% endblock %}
+{% block content %}
+<h1>{{ member_name }}님의 대여 기록</h1>
+<div class="filters">
+  <a class="{{ 'active' if status not in ['on_loan', 'returned'] else '' }}" href="/app/loans">전체</a>
+  <a class="{{ 'active' if status == 'on_loan' else '' }}" href="/app/loans?status=on_loan">대여중</a>
+  <a class="{{ 'active' if status == 'returned' else '' }}" href="/app/loans?status=returned">반납완료</a>
+</div>
+{% if loans %}
+<table>
+  <thead><tr><th>대여 번호</th><th>도서</th><th>대여일시</th><th>반납 예정일</th><th>반납일시</th><th>상태</th></tr></thead>
+  <tbody>
+    {% for loan in loans %}
+    <tr>
+      <td><a href="/app/loans/{{ loan.id }}">{{ loan.id }}</a></td>
+      <td><a href="/app/books/{{ loan.book_id }}">{{ loan.book_title }}</a></td>
+      <td>{{ loan.loaned_text }}</td>
+      <td>{{ loan.due_date }}</td>
+      <td>{{ loan.returned_text }}</td>
+      <td><span class="badge {{ 'on-loan' if loan.is_on_loan else 'returned' }}">{{ loan.status_label }}</span>{% if loan.is_overdue %} <span class="badge overdue">연체</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="card"><p>대여 기록이 없습니다. <a href="/app/books">도서 목록</a>에서 책을 빌려 보세요.</p></div>
+{% endif %}
+{% endblock %}
