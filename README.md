@@ -5,7 +5,8 @@
 - 인증: 세션 기반(방식 A). `starlette`의 `SessionMiddleware`가 서명된 쿠키에 회원 번호를 저장합니다.
 - 모델 3개: 회원(Member), 도서(Book), 대여 기록(Loan). 회원 1:N 대여, 도서 1:N 대여, 둘 다 양방향입니다.
 - 상태 변경: 대여 기록이 **대여중 → 반납완료**로 바뀝니다.
-- 보너스: 전역 예외 처리, 검색/필터, 비밀번호 해싱과 회원가입을 구현했습니다. 소셜 로그인과 외부 배포는 하지 않았습니다.
+- 보너스: 전역 예외 처리, 검색/필터, GitHub 소셜 로그인, 비밀번호 해싱과 회원가입, Render 배포를 했습니다.
+- 배포 주소: https://codyssey-6-3-library.onrender.com (무료 플랜이라 한동안 요청이 없으면 멈추고, 다시 깨어날 때 첫 요청이 느립니다. 직접 잰 첫 응답은 약 18초였습니다.)
 
 ## 실행 환경
 
@@ -35,7 +36,16 @@ uvicorn app.main:app --reload
 
 브라우저에서 http://localhost:8000 을 엽니다. 처음 실행하면 테이블을 만들고 테스트 계정 2개와 샘플 도서 6권을 넣습니다.
 
-세션 서명 키는 환경 변수 `SESSION_SECRET`으로 줄 수 있습니다. 없으면 서버를 켤 때마다 새로 만들기 때문에, 재시작하면 다시 로그인해야 합니다.
+### 환경 변수
+
+모두 선택입니다. 값이 없어도 로컬에서는 그대로 실행됩니다. 비밀값은 저장소에 넣지 않습니다.
+
+| 이름 | 용도 | 없을 때 |
+|---|---|---|
+| `SESSION_SECRET` | 세션 쿠키 서명 키 | 서버를 켤 때마다 새로 만듦(재시작하면 다시 로그인) |
+| `SESSION_HTTPS_ONLY` | `1`이면 세션 쿠키를 https에서만 보냄(배포용) | 꺼짐(로컬 http용) |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | GitHub 소셜 로그인 | [GitHub로 로그인] 버튼을 숨김 |
+| `DATABASE_URL` | DB 위치 | 프로젝트 폴더의 `database.db` |
 
 ```powershell
 $env:SESSION_SECRET = "아무도 모르는 긴 문자열"
@@ -69,6 +79,7 @@ INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
 | 공개 | `/login` (GET, POST) | 로그인 화면 |
 | 공개 | `/signup` (GET, POST) | 회원가입 화면 |
 | 공개 | `/logout` (POST) | 세션을 비우고 홈으로 |
+| 공개 | `/auth/github/login`, `/auth/github/callback` | GitHub 소셜 로그인 |
 | 보호 | `/app/books/**` | 303 → `/login?next=원래주소`, "로그인이 필요한 화면입니다" 안내 |
 | 보호 | `/app/loans/**` | 위와 같음 |
 
@@ -82,6 +93,8 @@ INFO:     Uvicorn running on http://127.0.0.1:8000 (Press CTRL+C to quit)
 | GET | `/login` | 로그인 폼 (이미 로그인했으면 next로 이동) | 200 |
 | POST | `/login` | 로그인 | 성공 303 → next, 실패 401 + 안내 |
 | POST | `/logout` | 로그아웃 | 303 → `/` |
+| GET | `/auth/github/login` | GitHub 승인 화면으로 이동(state 저장) | 303 → GitHub, 설정 없으면 303 → `/login` |
+| GET | `/auth/github/callback` | state 확인, 토큰 교환, 회원 조회/생성 후 로그인 | 303 → `/app/books`, 실패 303 → `/login` + 안내 |
 | GET | `/signup` | 회원가입 폼 | 200 |
 | POST | `/signup` | 회원가입 후 바로 로그인 | 성공 303 → `/app/books`, 실패 422 + 필드별 안내 |
 | GET | `/app/books` | 도서 목록, `?q=` 검색, `?availability=available\|loaned` 필터 | 200 |
@@ -104,7 +117,7 @@ members 1 ──< loans >── 1 books
 
 | 모델 | 주요 필드 | 관계 |
 |---|---|---|
-| Member (`members`) | id, username(고유), password_hash, name, created_at | `loans`: 1:N, `Loan.member`와 양방향 |
+| Member (`members`) | id, username(고유), password_hash(GitHub 회원은 NULL), github_id(고유), name, created_at | `loans`: 1:N, `Loan.member`와 양방향 |
 | Book (`books`) | id, title, author, published_year, memo, created_at, updated_at | `loans`: 1:N, `Loan.book`과 양방향 |
 | Loan (`loans`) | id, member_id(FK), book_id(FK), status, loaned_at, due_date, returned_at | `member`, `book`: N:1 |
 
@@ -164,10 +177,11 @@ app/
   templating.py        Jinja2 설정, 로그인 정보/안내 문구 context processor
   auth/                인증·인가
     passwords.py         bcrypt 해싱과 확인
+    github.py            GitHub OAuth2 (승인 주소, code -> token 교환, 사용자 조회)
     session.py           로그인/로그아웃 때 세션에 쓰고 지우는 값, flash
     dependencies.py      get_current_member, require_login
   routers/             요청/응답 처리
-    home.py  auth.py  books.py  loans.py  deps.py(서비스 조립)
+    home.py  auth.py  oauth.py  books.py  loans.py  deps.py(서비스 조립)
   services/            비즈니스 로직
     auth_service.py  book_service.py  loan_service.py
   repositories/        데이터 접근(SQLAlchemy 쿼리)
@@ -177,7 +191,8 @@ app/
   schemas/             화면에 넘기는 값(Pydantic)
   templates/           Jinja2 템플릿 (base, home, auth/, books/, loans/, error)
 checks/
-  flow_check.py        실행 중인 서버에 요청을 보내 전체 흐름 확인
+  flow_check.py        실행 중인 서버에 요청을 보내 전체 흐름 확인 (BASE_URL로 배포 주소도 확인 가능)
+  oauth_check.py       가짜 GitHub 서버로 소셜 로그인 흐름 확인
   show_db.py           database.db를 sqlite3로 직접 읽어 확인
 docs/screenshots/      화면 캡처
 ```
@@ -197,9 +212,95 @@ docs/screenshots/      화면 캡처
 |---|---|---|
 | 1. 전역 예외 처리 | 완료 | `app/errors.py`, `app/main.py`의 `@app.exception_handler` 5개. 로그인 필요, 없는 데이터(404), 규칙 위반, 잘못된 형식(400), 없는 주소(404)를 같은 안내 화면(`error.html`)이나 안내 문구로 보여 줍니다. |
 | 2. 검색/필터 | 완료 | `BookRepository.list`가 검색어와 대여 상태 조건을 받은 것만 붙여 쿼리를 만듭니다. 대여 상태 필터는 관계를 쓰는 `Book.loans.any(Loan.status == ON_LOAN)`입니다. 내 대여 기록도 상태로 거를 수 있습니다. |
-| 3. OAuth2 소셜 로그인 | 안 함 | Google/GitHub OAuth 앱 등록이 필요합니다. |
+| 3. OAuth2 소셜 로그인 | 구현, 확인 | GitHub Authorization Code Flow. `app/auth/github.py`, `app/routers/oauth.py`. 아래 "GitHub 소셜 로그인" 참고. |
 | 4. 비밀번호 해싱과 회원가입 | 완료 | `app/auth/passwords.py`(bcrypt), `AuthService.signup`. 아이디 중복, 길이, 비밀번호 확인을 검사하고 DB에는 해시만 저장합니다. |
-| 5. 외부 배포 | 안 함 | 배포 서비스 계정이 필요합니다. |
+| 5. 외부 배포 | 완료 | Render 무료 플랜. https://codyssey-6-3-library.onrender.com 아래 "배포" 참고. |
+
+## GitHub 소셜 로그인
+
+OAuth2 Authorization Code Flow를 표준 라이브러리 `urllib`로 구현했습니다(허용 목록 밖 패키지를 쓰지 않으려고).
+
+1. [GitHub로 로그인] → `/auth/github/login`이 무작위 `state`를 세션에 저장하고 GitHub 승인 화면으로 보냅니다.
+2. 사용자가 승인하면 GitHub가 `/auth/github/callback?code=...&state=...`로 돌려보냅니다.
+3. `state`가 세션 값과 같은지 확인합니다. 다르면 다른 사이트가 만든 요청일 수 있어 거부합니다.
+4. 서버가 `code`와 `client_secret`으로 access token을 받습니다. 이 요청은 브라우저를 거치지 않습니다.
+5. 토큰으로 GitHub 사용자 정보(`id`, `login`, `name`)를 읽고, `github_id`로 회원을 찾습니다. 처음 온 계정이면 비밀번호 없는 회원을 만듭니다. 토큰은 저장하지 않습니다.
+
+GitHub 아이디(login)는 바꿀 수 있어서, 바뀌지 않는 숫자 `id`로 회원을 찾습니다. GitHub로만 가입한 회원은 비밀번호가 없어 아이디/비밀번호 로그인은 되지 않습니다.
+
+### 설정 방법
+
+1. GitHub > Settings > Developer settings > OAuth Apps > New OAuth App에서 앱을 만듭니다.
+   - Homepage URL: `https://codyssey-6-3-library.onrender.com`
+   - Authorization callback URL: `https://codyssey-6-3-library.onrender.com/auth/github/callback`
+   - 로컬에서 쓰려면 앱을 하나 더 만들고 콜백을 `http://localhost:8000/auth/github/callback`으로 둡니다.
+2. 발급된 Client ID와 새로 만든 Client secret을 환경 변수 `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET`에 넣습니다. 배포 환경은 Render 대시보드의 Environment에 넣습니다.
+3. 값이 들어가면 로그인 화면에 [GitHub로 로그인] 버튼이 나타납니다.
+
+### 확인
+
+실제 GitHub 승인 화면은 자동으로 누를 수 없어서, `checks/oauth_check.py`가 같은 주소 규칙으로 응답하는 가짜 GitHub 서버를 띄우고 앱을 그 서버에 연결해 확인합니다. 앱 코드(state 확인, 토큰 교환, 사용자 조회, 회원 생성)는 실제와 똑같이 동작하고, 다른 점은 승인 화면이 바로 넘어간다는 것뿐입니다.
+
+```
+# 1. GitHub 설정이 없을 때
+[PASS] 로그인 화면에 GitHub 버튼 없음
+[PASS] /auth/github/login -> 로그인 화면, 설정 안내 (303 Location: /login)
+# 2. GitHub 설정이 있을 때 (가짜 GitHub)
+[PASS] 로그인 화면에 [GitHub로 로그인] 버튼
+[PASS] GitHub 승인 주소로 이동, client_id/redirect_uri/state 포함 (303 redirect_uri=http://127.0.0.1:8001/auth/github/callback)
+[PASS] GitHub 승인 -> 콜백 주소로 code와 state를 돌려줌 (302)
+[PASS] 콜백 처리 -> 303 -> 도서 목록 (303 Location: /app/books)
+[PASS] GitHub 이름으로 환영 문구와 로그인 안내
+[PASS] GitHub 회원도 보호 기능(대여) 사용 (303 Location: /app/loans/1)
+[PASS] 같은 GitHub 계정으로 다시 로그인 -> 같은 회원(앞서 빌린 기록이 보임)
+# 3. 실패 상황
+[PASS] state가 다르면 거부 (303 Location: /login)
+[PASS] 세션에 state가 없는 브라우저의 콜백 -> 거부 (303 Location: /login)
+[PASS] GitHub에서 취소 -> 취소 안내 (Location: /login)
+[PASS] 이미 쓴 code -> 토큰 발급 실패 안내 (Location: /login)
+[PASS] GitHub로만 가입한 회원은 비밀번호 로그인 불가 -> 401 (401)
+# 4. DB에 저장된 회원
+id, username, name, github_id, 비밀번호 없음: [(3, 'gh_990001', '가짜깃허브', 990001, 1)]
+[PASS] GitHub 회원은 1명(중복 생성 없음), 비밀번호 해시는 NULL
+[PASS] login에 '-'가 있어 아이디 규칙에 안 맞으므로 gh_<숫자 id>로 생성 (gh_990001)
+16/16 passed
+```
+
+## 배포
+
+Render 무료 웹 서비스로 배포했습니다. GitHub 저장소의 `main`에 push하면 자동으로 다시 배포됩니다.
+
+| 항목 | 값 |
+|---|---|
+| 주소 | https://codyssey-6-3-library.onrender.com |
+| 지역 | Singapore |
+| Python | 3.14.7 (환경 변수 `PYTHON_VERSION`) |
+| 빌드 명령 | `pip install -r requirements.txt` |
+| 시작 명령 | `uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"` |
+| 환경 변수 | `PYTHON_VERSION=3.14.7`, `SESSION_HTTPS_ONLY=1` |
+
+- `--proxy-headers`: Render는 https를 앞단 프록시에서 처리하고 앱에는 http로 넘깁니다. 이 옵션이 있어야 앱이 원래 주소를 https로 알고, GitHub 콜백 주소도 https로 만듭니다.
+- `SESSION_HTTPS_ONLY=1`: 세션 쿠키에 `Secure`가 붙어 https에서만 오갑니다.
+- `SESSION_SECRET`을 넣지 않아서 서버가 다시 켜질 때마다 새 키가 만들어지고, 그때 로그인이 풀립니다.
+- 무료 플랜은 디스크가 영구 저장소가 아니라서 재시작하거나 다시 배포하면 SQLite 데이터가 처음 상태(테스트 계정, 샘플 도서)로 돌아갑니다. 확인용 배포라 그대로 두었습니다.
+
+배포 주소에 로그인 요청을 보냈을 때의 응답 헤더입니다(쿠키 값은 생략).
+
+```
+HTTP/1.1 303 See Other
+location: /app/books
+Set-Cookie: library_session=(값 생략); path=/; Max-Age=28800; httponly; samesite=lax; secure
+```
+
+배포 주소에도 같은 흐름 확인을 실행했고 결과는 로컬과 같았습니다.
+
+```powershell
+$env:BASE_URL = "https://codyssey-6-3-library.onrender.com"; python checks/flow_check.py
+```
+
+```
+39/39 passed
+```
 
 ## 동작 확인
 
