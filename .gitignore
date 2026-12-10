@@ -1,0 +1,15 @@
+# 미션 원본 자료(비밀유지 대상)
+*.pdf
+
+# 실행하면 생기는 DB 파일
+*.db
+
+# Python, 가상환경
+__pycache__/
+*.pyc
+.venv/
+
+# 도구 설정
+.claude/
+.vscode/
+.idea/
